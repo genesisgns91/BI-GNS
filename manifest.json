@@ -2,7 +2,7 @@
   "id": "./",
   "name": "Central de BI",
   "short_name": "Central BI",
-  "description": "Central de BI: Espelho SMA, Espelho SMC e BI Embalagens.",
+  "description": "Central de BI: Espelho SMA, Espelho SMC, BI Embalagens e BI REC.",
   "lang": "pt-BR",
   "start_url": "./Menu.html",
   "scope": "./",
@@ -19,6 +19,7 @@
   "shortcuts": [
     { "name": "Espelho SMA", "url": "./index.html" },
     { "name": "Espelho SMC", "url": "./Espelho_SMC.html" },
-    { "name": "BI Embalagens", "url": "./BI_Embalagens.html" }
+    { "name": "BI Embalagens", "url": "./BI_Embalagens.html" },
+    { "name": "BI REC", "url": "./BI_Rec.html" }
   ]
 }

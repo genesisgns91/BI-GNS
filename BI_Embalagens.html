@@ -207,6 +207,12 @@ select.act.u{border-color:var(--ac);color:var(--ac);font-weight:600;background-c
 .det table.dl2 tfoot td.need b{font-size:17px}
 .det table.dl2 tr.pls td{font-size:12.5px;background:var(--s1)!important}
 .ires tbody tr{cursor:pointer}.ires tbody tr.sel td{background:var(--s3)}
+/* Compradas: quadros empilhados (largura total) e seleção de embalagens */
+.compst{display:grid;grid-template-columns:minmax(0,1fr);gap:16px;margin-bottom:8px}
+#compBody th.ck,#compBody td.ck{width:40px;text-align:center;padding-left:10px;padding-right:4px}
+#compBody tr.off>td:not(.ck){opacity:.45}#compBody td.pdsc{min-width:220px}
+#compBody tr.cgh>td{background:var(--s2)!important}
+.cksel{font:400 12.5px var(--bd);color:var(--mu);margin-left:8px}
 .falt{color:var(--r);font-weight:600}
 .tag{display:inline-block;border-radius:10px;padding:2px 10px;font-size:12px;font-weight:600;line-height:18px;border:1px solid transparent;white-space:nowrap}
 .tag.ok{background:color-mix(in srgb,var(--g) 15%,transparent);color:var(--g);border-color:color-mix(in srgb,var(--g) 38%,transparent)}
@@ -350,7 +356,7 @@ html.sp #splash{display:flex}html.sp{overflow:hidden}#splash.out{transform:trans
   <section id="v-item" class="hide">
     <h1>Consultas</h1><p class="sub">Consulte por <b>item</b> (mostra as embalagens que ele pode usar) ou por <b>embalagem</b> (mostra os itens que usam ela).</p>
     <div class="card bar perbar" style="align-items:flex-end"></div>
-    <div class="card bar" style="align-items:flex-end"><label class="f">Consultar por<select id="qMode"><option value="item">Item</option><option value="pack">Embalagem</option><option value="dem">Demanda por cliente</option></select></label><label class="f" style="flex:1;min-width:260px"><span id="qLbl">Código do item</span><input type="text" id="itemQ" class="srch" autocomplete="off" placeholder="Digite o código (ou parte dele)…"></label><button class="btn" id="itemClr">Limpar</button><span class="sp"></span><button class="btn pri" id="qPdf" title="Extrai em PDF o que está compilado nesta consulta"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path></svg> PDF</button><button class="btn pri" id="qXlsx" title="Extrai em Excel o que está compilado nesta consulta"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path></svg> Excel</button></div>
+    <div class="card bar" style="align-items:flex-end"><label class="f">Consultar por<select id="qMode"><option value="item">Item</option><option value="pack">Embalagem</option><option value="dem">Demanda por cliente</option></select></label><label class="f hide" id="qPlL" title="Mostra só os itens (e as embalagens) do estabelecimento escolhido, conforme a coluna F do Embalagem Padrão">Estabelecimento (Planta)<select id="qPl" style="min-width:170px"></select></label><label class="f" style="flex:1;min-width:260px"><span id="qLbl">Código do item</span><input type="text" id="itemQ" class="srch" autocomplete="off" placeholder="Digite o código (ou parte dele)…"></label><button class="btn" id="itemClr">Limpar</button><span class="sp"></span><button class="btn pri" id="qPdf" title="Extrai em PDF o que está compilado nesta consulta"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path></svg> PDF</button><button class="btn pri" id="qXlsx" title="Extrai em Excel o que está compilado nesta consulta"><svg class="ic" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 3v12M7 10l5 5 5-5M4 21h16"></path></svg> Excel</button></div>
     <div id="itemBody"></div>
   </section>
   <!-- DADOS -->
@@ -1012,7 +1018,7 @@ async function importGestao(file){
 
 /* ============ regras de negócio ============ */
 const cache={map:new Map(),dem:null};
-function invalidate(){cache.map.clear();cache.dem=null;cache.ce=null;cache.pn=null;cache.ix=null;cache.px=null}
+function invalidate(){cache.map.clear();cache.dem=null;cache.ce=null;cache.pn=null;cache.ix=null;cache.px=null;cache.cd=null}
 function packIndex(cli){const list=cli.packs.map(p=>({p,n:normCode(p.code)})).filter(x=>x.n);const byN=new Map(list.map(x=>[x.n,x.p]));
   const long=[...list].sort((a,b)=>b.n.length-a.n.length),byZ=new Map();list.forEach(x=>{const z=zeroN(x.n);if(!byZ.has(z))byZ.set(z,x.p)});return{byN,long,byZ}}
 /* zeros logo após as letras não contam: 28PL012429 = 28PL12429 */
@@ -1080,6 +1086,13 @@ function compradasGlobal(){const per=periodo(),di=demandIndex(),rows=[],seen=new
     for(const [c,o] of byC){const {a,n}=pk(o.od,o.dem,r[3],o.byD);if(a+n<=0)continue;rows.push({client:c,item:r[1],desc:e.desc,pack:r[2],qty:r[3],od:o.od,dem:o.dem,a,n,d0:o.d0,pl:r[6]||''})}}
   compradasGlobal.conf=[...new Set(conf)];
   return rows.sort((x,y)=>x.client.localeCompare(y.client,'pt-BR')||natCmp(x.item,y.item))}
+function packDesc(code){const n=normCode(code);if(!n)return'';const e=packIdx().get(n);if(e&&e.desc)return e.desc;
+  if(!S.ce)return'';const c=cache.cd||(cache.cd={m:new Map(),memo:new Map()});
+  if(!c.m.size)for(const r of S.ce.rows){const k=normCode(r[0]);if(k&&r[1]&&!c.m.has(k))c.m.set(k,r[1])}
+  if(c.memo.has(n))return c.memo.get(n);let d=c.m.get(n)||'';if(!d)for(const [k,v] of c.m)if(k.endsWith(n)){d=v;break}c.memo.set(n,d);return d}
+/* embalagens desmarcadas no quadro "Total por embalagem" (chave planta|embalagem); por padrão todas ficam marcadas */
+const compOff=()=>new Set(S.ui.compOff||[]);
+function compSetOff(keys,off){const o=compOff();keys.forEach(k=>off?o.add(k):o.delete(k));S.ui.compOff=[...o];saveUi()}
 function compTotals(rows){const t=new Map();rows.forEach(r=>{const k=normCode(r.pack),e=t.get(k)||{code:r.pack,total:0,atraso:0,dem:0};e.total+=r.a+r.n;e.atraso+=r.a;e.dem+=r.n;t.set(k,e)});return[...t.values()].sort((a,b)=>natCmp(a.code,b.code))}
 /* ===== estoque (inventário) das COMPRADAS: por planta + embalagem, guardado em S.inv.__comp ===== */
 const stKey=(pl,pack)=>(pl||'')+'|'+normCode(pack);
@@ -1097,6 +1110,9 @@ function applyStock(rows){const by=new Map(),use=new Map();let stock=0,used=0;
 let compT;const compSched=ms=>{clearTimeout(compT);compT=setTimeout(()=>{const a=document.activeElement,k=a&&a.classList&&a.classList.contains('stk')?a.dataset.sk:null,sc=$$('#compBody .tw').map(e=>e.scrollTop),wy=window.scrollY;
   renderComp();$$('#compBody .tw').forEach((e,i)=>e.scrollTop=sc[i]||0);window.scrollTo(0,wy);
   if(k){const n=$$('#compBody input.stk').find(x=>x.dataset.sk===k);if(n){n.focus({preventScroll:true});const v=n.value;n.value='';n.value=v}}},ms)};
+function bindCompSel(){$$('#compBody input.cka').forEach(a=>{if(a.dataset.ind)a.indeterminate=true;
+    a.onchange=()=>{const ks=[...a.closest('table').querySelectorAll('input.cks')].map(x=>x.dataset.sk);compSetOff(ks,!a.checked);compSched(0)}});
+  $$('#compBody input.cks').forEach(c=>c.onchange=()=>{compSetOff([c.dataset.sk],!c.checked);compSched(0)})}
 function bindStock(){$$('#compBody input.stk').forEach(i=>{i.oninput=()=>{const v=i.value===''?null:parseInt(i.value,10);stSet(i.dataset.sk,v);compSched(600)};i.onchange=()=>compSched(0)})}
 /* planta: '' = sem planta (vai por último) */
 const plSort=a=>[...a].sort((x,y)=>(x===''?1:0)-(y===''?1:0)||x.localeCompare(y,'pt-BR',{numeric:true}));
@@ -1134,9 +1150,10 @@ function renderComp(){syncPerBars();const body=$('#compBody');
   if(!rows.length)h+='<div class="empty-s card">Nenhuma embalagem COMPRADA com demanda no período.</div>';
   else{(hasPl?plantasOf(rows):[null]).forEach(p=>{const rs=p===null?rows:rows.filter(r=>(r.pl||'')===p),rsN=p===null?rowsN:rowsN.filter(r=>(r.pl||'')===p),tt=compTotals(rs),cc=[...new Set(rsN.map(r=>r.client))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
     if(p!==null)h+=`<h2 class="ph">${esc(plLabel(p))}<small>${fmt(tt.length)} embalagens · ${fmt(rs.reduce((a,r)=>a+r.a+r.n,0))} necessárias${rs.some(r=>stGet(stKey(r.pl,r.pack)))?` · ${fmt(rsN.reduce((a,r)=>a+r.a+r.n,0))} a considerar`:''} · ${fmt(cc.length)} clientes · ${fmt(new Set(rsN.map(r=>r.item)).size)} itens</small></h2>`;
-    h+=`<div class="two" style="grid-template-columns:minmax(330px,1fr) 2fr;align-items:start;margin-bottom:8px"><div class="card"><h3 style="margin-top:0">Total por embalagem</h3><div class="tw" style="max-height:120vh"><table><thead><tr><th>Embalagem</th>${sep?'<th class="n">Atrasos</th><th class="n">Período</th>':''}<th class="n">Total necessário</th><th class="n">Estoque</th><th class="n">A considerar</th></tr></thead><tbody>${tt.map(t=>{const k=stKey(p===null?'':p,t.code),s=stGet(k),net=Math.max(0,t.total-(s||0));return`<tr><td><b>${esc(t.code)}</b></td>${sep?`<td class="n">${fmt(t.atraso)}</td><td class="n">${fmt(t.dem)}</td>`:''}<td class="n">${fmt(t.total)}</td><td class="n"><input type="number" class="stk" min="0" step="1" placeholder="0" data-sk="${esc(k)}" value="${s??''}"></td><td class="n">${s&&!net?'<span class="tag ok">coberto</span>':`<b>${fmt(net)}</b>`}${s>t.total?` <small style="color:var(--mut)">sobra ${fmt(s-t.total)}</small>`:''}</td></tr>`}).join('')}</tbody></table></div></div>
-    <div class="card"><h3 style="margin-top:0">Por cliente e item</h3><div class="tw" style="max-height:120vh"><table><thead><tr><th>Cliente</th><th>Item</th><th>Descrição</th><th>Embalagem</th><th class="n">Qtd/emb.</th>${sep?'<th class="n">Atrasos</th><th class="n">Período</th>':''}<th class="n">${sep?'Total':'Demanda'}</th></tr></thead><tbody>${cc.map(c=>{const r2=rsN.filter(r=>r.client===c);return`<tr><td colspan="${sep?8:6}" style="background:#f1f4f9"><b>${esc(c)}</b> <span style="color:var(--mut)">· ${r2.length} itens · ${fmt(r2.reduce((a,r)=>a+r.a+r.n,0))} embalagens</span></td></tr>`+r2.map(r=>`<tr><td></td><td>${esc(r.item)}</td><td>${esc(r.desc)}</td><td>${esc(r.pack)}</td><td class="n">${fmt(r.qty)}</td>${sep?`<td class="n">${fmt(r.a)}</td><td class="n">${fmt(r.n)}</td>`:''}<td class="n"><b>${fmt(r.a+r.n)}</b>${r.cover?`<br><small style="color:var(--mut)">de ${fmt(r.full)} · estoque cobre ${fmt(r.cover)}</small>`:''}</td></tr>`).join('')}).join('')||`<tr><td colspan="${sep?8:6}" class="empty-s">Todos os itens desta lista estão cobertos pelo estoque.</td></tr>`}</tbody></table></div></div></div>`})}
-  body.innerHTML=h;bindPlBar();bindStock();
+    const off=compOff(),pk0=p===null?'':p,rsV=rsN.filter(r=>!off.has(stKey(r.pl,r.pack))),cv=[...new Set(rsV.map(r=>r.client))].sort((a,b)=>a.localeCompare(b,'pt-BR')),nOn=tt.filter(t=>!off.has(stKey(pk0,t.code))).length,nc=sep?8:6;
+    h+=`<div class="compst"><div class="card"><h3 style="margin-top:0">Total por embalagem<span class="cksel">${nOn===tt.length?'todas selecionadas':`${fmt(nOn)} de ${fmt(tt.length)} selecionadas`} · marque as embalagens que devem aparecer em “Por cliente e item”</span></h3><div class="tw" style="max-height:120vh"><table><thead><tr><th class="ck"><input type="checkbox" class="cka" title="Marcar/desmarcar todas" aria-label="Marcar ou desmarcar todas as embalagens" ${nOn===tt.length?'checked':''} ${nOn&&nOn<tt.length?'data-ind="1"':''}></th><th>Embalagem</th><th>Descrição</th>${sep?'<th class="n">Atrasos</th><th class="n">Período</th>':''}<th class="n">Total necessário</th><th class="n">Estoque</th><th class="n">A considerar</th></tr></thead><tbody>${tt.map(t=>{const k=stKey(pk0,t.code),s=stGet(k),net=Math.max(0,t.total-(s||0)),on=!off.has(k);return`<tr class="${on?'':'off'}"><td class="ck"><input type="checkbox" class="cks" data-sk="${esc(k)}" aria-label="Mostrar ${esc(t.code)} em Por cliente e item" ${on?'checked':''}></td><td style="white-space:nowrap"><b>${esc(t.code)}</b></td><td class="pdsc">${esc(packDesc(t.code))||'<span style="color:var(--mut)">–</span>'}</td>${sep?`<td class="n">${fmt(t.atraso)}</td><td class="n">${fmt(t.dem)}</td>`:''}<td class="n">${fmt(t.total)}</td><td class="n"><input type="number" class="stk" min="0" step="1" placeholder="0" data-sk="${esc(k)}" value="${s??''}"></td><td class="n">${s&&!net?'<span class="tag ok">coberto</span>':`<b>${fmt(net)}</b>`}${s>t.total?` <small style="color:var(--mut)">sobra ${fmt(s-t.total)}</small>`:''}</td></tr>`}).join('')}</tbody></table></div></div>
+    <div class="card"><h3 style="margin-top:0">Por cliente e item${nOn<tt.length?`<span class="cksel">somente as ${fmt(nOn)} embalagens selecionadas</span>`:''}</h3><div class="tw" style="max-height:120vh"><table><thead><tr><th>Cliente</th><th>Item</th><th>Descrição</th><th>Embalagem</th><th class="n">Qtd/emb.</th>${sep?'<th class="n">Atrasos</th><th class="n">Período</th>':''}<th class="n">${sep?'Total':'Demanda'}</th></tr></thead><tbody>${cv.map(c=>{const r2=rsV.filter(r=>r.client===c);return`<tr class="cgh"><td colspan="${nc}"><b>${esc(c)}</b> <span style="color:var(--mut)">· ${r2.length} itens · ${fmt(r2.reduce((a,r)=>a+r.a+r.n,0))} embalagens</span></td></tr>`+r2.map(r=>`<tr><td></td><td>${esc(r.item)}</td><td>${esc(r.desc)}</td><td>${esc(r.pack)}</td><td class="n">${fmt(r.qty)}</td>${sep?`<td class="n">${fmt(r.a)}</td><td class="n">${fmt(r.n)}</td>`:''}<td class="n"><b>${fmt(r.a+r.n)}</b>${r.cover?`<br><small style="color:var(--mut)">de ${fmt(r.full)} · estoque cobre ${fmt(r.cover)}</small>`:''}</td></tr>`).join('')}).join('')||`<tr><td colspan="${nc}" class="empty-s">${!nOn?'Nenhuma embalagem selecionada no quadro “Total por embalagem”.':rsN.length?'As embalagens selecionadas estão cobertas pelo estoque.':'Todos os itens desta lista estão cobertos pelo estoque.'}</td></tr>`}</tbody></table></div></div></div>`})}
+  body.innerHTML=h;bindPlBar();bindStock();bindCompSel();
   const ti=$('#txtTitle');if(ti)ti.oninput=()=>{S.ui.txtTitle=ti.value;saveUi()};
   const ex=$('#txtExp');if(ex)ex.onclick=()=>{if(!rowsN.length)return toast('Nada para exportar: o estoque cobre tudo.');dl(new Blob([compTxt(rowsN)],{type:'text/plain;charset=utf-8'}),'Compradas_'+ymd(new Date())+'.txt');toast('TXT gerado')};
   const cp=$('#txtCopy');if(cp)cp.onclick=async()=>{try{await navigator.clipboard.writeText(compTxt(rowsN));toast('Copiado')}catch(e){toast('Não foi possível copiar.')}}}
@@ -1554,7 +1571,7 @@ function itemIndex(){if(cache.ix)return cache.ix;const m=new Map();
   if(S.gestao)for(const [it,e] of demandIndex()){const x=get(it);x.inG=true;if(e.desc)x.desc=e.desc}
   return cache.ix=m}
 const stTag=st=>st==='COMODATO'?'<span class="tag ok">COMODATO</span>':st==='COMPRADA'?'<span class="tag blue">COMPRADA</span>':'<span class="tag no">'+esc(st||'SEM PE')+'</span>';
-function renderItem(){syncPerBars();const body=$('#itemBody'),inp=$('#itemQ'),pm=S.ui.qMode==='pack',dm=S.ui.qMode==='dem';$('#qMode').value=dm?'dem':pm?'pack':'item';$('#qLbl').closest('label').classList.toggle('hide',dm);$('#itemClr').classList.toggle('hide',dm);$('#qLbl').textContent=pm?'Código ou descrição da embalagem':'Código do item';inp.placeholder=pm?'Digite o código da embalagem (ou parte dele)…':'Digite o código (ou parte dele)…';
+function renderItem(){syncPerBars();const body=$('#itemBody'),inp=$('#itemQ'),pm=S.ui.qMode==='pack',dm=S.ui.qMode==='dem';$('#qMode').value=dm?'dem':pm?'pack':'item';$('#qLbl').closest('label').classList.toggle('hide',dm);$('#itemClr').classList.toggle('hide',dm);$('#qLbl').textContent=pm?'Código ou descrição da embalagem':'Código do item';qPlSync(pm);inp.placeholder=pm?'Digite o código da embalagem (ou parte dele)…':'Digite o código (ou parte dele)…';
   if(document.activeElement!==inp)inp.value=(pm?S.ui.packQ:S.ui.itemQ)||'';if(dm)return renderDemAll(body);if(pm)return renderPack(body);
   if(!S.padrao&&!S.gestao){body.innerHTML='<div class="note">Importe os relatórios <b>Embalagem Padrão</b> e <b>Gestão</b> na aba Dados.</div>';return}
   const warn=(!S.padrao?'<div class="note">Importe o <b>Embalagem Padrão</b> na aba Dados para ver a embalagem de cada item.</div>':'')+(!S.gestao?'<div class="note">Importe a <b>Gestão</b> na aba Dados para ver a demanda.</div>':'');
@@ -1610,36 +1627,45 @@ function renderDemAll(body){
     h+=`<div class="ph">${esc(g.c.nome)} <small>${fmt(g.l.length)} embalagem(ns) · necessidade ${fmt(g.nec)}${g.falt?` · faltante ${fmt(g.falt)}`:''}</small></div>
     <div class="tw" style="max-height:none"><table><thead><tr><th>Embalagem</th><th>Descrição</th><th>Imagem</th><th class="n">Estoque</th>${sep?'<th class="n">Atrasos</th>':''}<th class="n">Demanda</th><th class="n">Necessidade</th><th class="n">Faltante</th></tr></thead><tbody>${g.l.map(r=>`<tr><td><b>${esc(r.pack.code)}</b>${r.urg?' <span class="tag blue">PRIORIDADE</span>':''}${r.pack.orphan?' <span class="tag no">não cadastrada</span>':''}</td><td>${esc(r.pack.desc||'')}</td><td>${thumb(r.pack.img)}</td><td class="n">${fmt(r.total)}</td>${sep?`<td class="n">${atrHtml(r)}</td>`:''}<td class="n">${fmt(r.demanda)}</td><td class="n"><b>${fmt(r.nec)}</b></td><td class="n">${faltHtml(r)}</td></tr>`).join('')}</tbody></table></div>`}
   body.innerHTML=h;window.cuAll&&cuAll('#itemBody .kpi')}
+/* Consultas › Embalagem: filtro de Estabelecimento (planta, coluna F do Embalagem Padrão). S.ui.qPl: '*' = todos */
+const qPlOn=()=>!!S.padrao?.hasPlanta;
+const qPlList=()=>qPlOn()?plSort(new Set(S.padrao.rows.map(r=>r[6]||''))):[];
+function qPlVal(){const v=S.ui.qPl;return qPlOn()&&v&&v!=='*'&&qPlList().some(p=>PK(p)===v)?v:'*'}
+const qPlOk=r=>{const v=qPlVal();return v==='*'||PK(r[6]||'')===v};
+const qPlName=()=>{const v=qPlVal();return v==='*'?'':plLabel(v==='∅'?'':v)};
+function qPlSync(pm){const L=$('#qPlL'),sl=$('#qPl'),show=pm&&qPlOn();L.classList.toggle('hide',!show);if(!show)return;
+  const v=qPlVal(),h='<option value="*">Todos</option>'+qPlList().map(p=>`<option value="${esc(PK(p))}">${esc(plLabel(p))}</option>`).join('');
+  if(sl.dataset.h!==h){sl.innerHTML=h;sl.dataset.h=h}sl.value=v}
+/* linhas do Embalagem Padrão desta embalagem (sem repetição), já filtradas pelo estabelecimento */
+function qPackRows(e){const seen=new Set(),rows=[];for(const r of e.rows){if(!qPlOk(r))continue;const k=r[1]+'|'+r[0]+'|'+r[5];if(seen.has(k))continue;seen.add(k);rows.push(r)}
+  const order={COMODATO:0,COMPRADA:1};rows.sort((a,b)=>(order[a[5]]??2)-(order[b[5]]??2)||natCmp(a[1],b[1]));return rows}
 function renderPack(body){
   if(!S.padrao){body.innerHTML='<div class="note">Importe o <b>Embalagem Padrão</b> na aba Dados para ver os itens de cada embalagem.</div>';return}
-  const raw=(S.ui.packQ||'').trim(),q=normCode(raw),ql=raw.toLowerCase();
+  const {raw,ms,sel}=qPackFind(),pn=qPlName();
   if(!raw){body.innerHTML='<div class="empty-s card">Digite o código (ou a descrição) da embalagem para ver todos os itens que usam ela.</div>';return}
-  const ms=[];for(const e of packIdx().values())if((q&&e.n.includes(q))||(e.desc&&e.desc.toLowerCase().includes(ql)))ms.push(e);
-  const rk=e=>e.n===q?0:e.n.startsWith(q)?1:2;ms.sort((a,b)=>rk(a)-rk(b)||natCmp(a.code,b.code));
-  if(!ms.length){body.innerHTML=`<div class="empty-s card">Nenhuma embalagem encontrada com “${esc(raw)}”.</div>`;return}
-  let sel=ms.find(e=>e.code===S.ui.packSel);if(!sel)sel=ms.length===1?ms[0]:(ms.find(e=>e.n===q)||null);
+  if(!ms.length){body.innerHTML=`<div class="empty-s card">Nenhuma embalagem encontrada com “${esc(raw)}”${pn?` no estabelecimento <b>${esc(pn)}</b>`:''}.</div>`;return}
   let h='';
   if(ms.length>1){const lim=ms.slice(0,50);
-    h+=`<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 10px">${fmt(ms.length)} embalagens encontradas${ms.length>50?' (mostrando 50 — refine a busca)':''} <span style="font-weight:400;color:var(--mut)">· clique para abrir</span></h3><div class="tw" style="max-height:840px"><table class="ires"><thead><tr><th>Embalagem</th><th>Descrição</th><th class="n">Itens</th></tr></thead><tbody>${lim.map(e=>`<tr data-pk="${esc(e.code)}" class="${sel&&sel.code===e.code?'sel':''}"><td><b>${esc(e.code)}</b></td><td>${esc(e.desc)}</td><td class="n">${fmt(new Set(e.rows.map(r=>r[1])).size)}</td></tr>`).join('')}</tbody></table></div></div>`}
+    h+=`<div class="card" style="margin-bottom:14px"><h3 style="margin:0 0 10px">${fmt(ms.length)} embalagens encontradas${pn?` em ${esc(pn)}`:''}${ms.length>50?' (mostrando 50 — refine a busca)':''} <span style="font-weight:400;color:var(--mut)">· clique para abrir</span></h3><div class="tw" style="max-height:840px"><table class="ires"><thead><tr><th>Embalagem</th><th>Descrição</th><th class="n">Itens</th></tr></thead><tbody>${lim.map(e=>`<tr data-pk="${esc(e.code)}" class="${sel&&sel.code===e.code?'sel':''}"><td><b>${esc(e.code)}</b></td><td>${esc(e.desc)}</td><td class="n">${fmt(new Set(e.rows.filter(qPlOk).map(r=>r[1])).size)}</td></tr>`).join('')}</tbody></table></div></div>`}
   h+=sel?packDetail(sel):'<div class="empty-s card">Selecione uma embalagem da lista acima.</div>';
   body.innerHTML=h;
   $$('#itemBody [data-pk]').forEach(tr=>tr.onclick=()=>{S.ui.packSel=tr.dataset.pk;saveUi();renderItem();const d=$('#packDet');if(d)d.scrollIntoView({behavior:'smooth',block:'start'})})}
 function packDetail(e){
-  const per=periodo(),sep=atrMode()==='sep',hasPl=!!S.padrao?.hasPlanta,ix=itemIndex();
-  const seen=new Set(),rows=[];for(const r of e.rows){const k=r[1]+'|'+r[0]+'|'+r[5];if(seen.has(k))continue;seen.add(k);rows.push(r)}
-  const order={COMODATO:0,COMPRADA:1};rows.sort((a,b)=>(order[a[5]]??2)-(order[b[5]]??2)||natCmp(a[1],b[1]));
+  const per=periodo(),sep=atrMode()==='sep',hasPl=!!S.padrao?.hasPlanta,ix=itemIndex(),pn=qPlName();
+  const rows=qPackRows(e);
   let tA=0,tN=0,comDem=0;
   const trs=rows.map(r=>{const {od,dem,desc,byD}=itemDemand(r[1],per),{a,n}=pk(od,dem,r[3],byD),d=(ix.get(r[1])||{}).desc||desc||'';tA+=a;tN+=n;if(od+dem>0)comDem++;
-    return`<tr><td style="white-space:nowrap"><a href="#" class="pkgo" data-goitem="${esc(r[1])}" title="Ver as embalagens deste item"><b>${esc(r[1])}</b></a></td><td>${esc(d)}</td><td>${stTag(r[5])}</td><td>${esc(r[4])}</td>${hasPl?`<td>${esc(r[6]||'')}</td>`:''}<td class="n">${fmt(r[3])}</td><td class="n">${fmt(od)}</td><td class="n">${fmt(dem)}</td>${sep?`<td class="n">${a?`<span style="color:var(--red);font-weight:700">${fmt(a)}</span>`:'<span style="color:#b3bccb">0</span>'}</td><td class="n">${fmt(n)}</td><td class="n"><b>${fmt(a+n)}</b></td>`:`<td class="n"><b>${fmt(a+n)}</b></td>`}</tr>`}).join('');
-  const kp=[['Itens que usam',fmt(rows.length),'no Embalagem Padrão'],['Itens com demanda',fmt(comDem),`${brDate(per.from)||'…'} a ${brDate(per.to)||'…'}`],['Embalagens necessárias',fmt(tA+tN),'soma por item (atrasos + período)']];
+    return`<tr><td style="white-space:nowrap"><a href="#" class="pkgo" data-goitem="${esc(r[1])}" title="Ver as embalagens deste item"><b>${esc(r[1])}</b></a></td><td>${esc(d)}</td><td>${stTag(r[5])}</td><td>${esc(r[4])}</td>${hasPl?`<td style="white-space:nowrap">${esc(r[6]||'')}</td>`:''}<td class="n">${fmt(r[3])}</td><td class="n">${fmt(od)}</td><td class="n">${fmt(dem)}</td>${sep?`<td class="n">${a?`<span style="color:var(--red);font-weight:700">${fmt(a)}</span>`:'<span style="color:#b3bccb">0</span>'}</td><td class="n">${fmt(n)}</td><td class="n"><b>${fmt(a+n)}</b></td>`:`<td class="n"><b>${fmt(a+n)}</b></td>`}</tr>`}).join('');
+  const kp=[['Itens que usam',fmt(rows.length),'no Embalagem Padrão'+(pn?' · '+pn:'')],['Itens com demanda',fmt(comDem),`${brDate(per.from)||'…'} a ${brDate(per.to)||'…'}`],['Embalagens necessárias',fmt(tA+tN),'soma por item (atrasos + período)']];
   const kpis=`<div class="kpis">${kp.map(([a,b,c])=>`<div class="card kpi"><span>${a}</span><b>${b}</b><small style="color:var(--mut)">${c}</small></div>`).join('')}</div>`;
   const cad=e.cli?`<small style="color:var(--mut)">Cadastrada em: ${esc([...e.cli].join(', '))}</small>`:'<span class="tag no">não cadastrada</span>';
   const tbl=rows.length?`<div class="card"><h3 style="margin:0 0 10px">Itens que usam esta embalagem</h3><div class="tw" style="max-height:160vh"><table><thead><tr><th>Item</th><th>Descrição</th><th>Status</th><th>Cliente (Padrão)</th>${hasPl?'<th>Planta</th>':''}<th class="n">Qtd por emb.</th><th class="n">Atrasos (item)</th><th class="n">Demanda (item)</th>${sep?'<th class="n">Atrasos (emb.)</th><th class="n">Demanda (emb.)</th><th class="n">Total necessário</th>':'<th class="n">Necessário (emb.)</th>'}</tr></thead><tbody>${trs}</tbody></table></div><small style="color:var(--mut);display:block;margin-top:8px">Embalagens necessárias = ⌈quantidade ÷ quantidade por embalagem⌉, por item: atrasos juntos e cada data de entrega do período separada. Clique no código do item para ver todas as embalagens que ele usa.</small></div>`
-    :'<div class="note">Esta embalagem <b>não está vinculada a nenhum item</b> no Embalagem Padrão.</div>';
-  return`<div id="packDet"><div class="ihead">${e.img?thumb(e.img):''}<h2>${esc(e.code)}</h2><span>${esc(e.desc)||'sem descrição'}</span>${cad}</div>${kpis}${tbl}</div>`}
+    :`<div class="note">Esta embalagem <b>não está vinculada a nenhum item</b> no Embalagem Padrão${pn?` do estabelecimento <b>${esc(pn)}</b>`:''}.</div>`;
+  return`<div id="packDet"><div class="ihead">${e.img?thumb(e.img):''}<h2>${esc(e.code)}</h2><span>${esc(e.desc)||'sem descrição'}</span>${cad}${pn?` <span class="tag blue">${esc(pn)}</span>`:''}</div>${kpis}${tbl}</div>`}
 $('#itemQ').oninput=debounce(ev=>{if(S.ui.qMode==='pack'){S.ui.packQ=ev.target.value;S.ui.packSel=null}else{S.ui.itemQ=ev.target.value;S.ui.itemSel=null}saveUi();renderItem()},150);
 $('#itemClr').onclick=()=>{if(S.ui.qMode==='pack'){S.ui.packQ='';S.ui.packSel=null}else{S.ui.itemQ='';S.ui.itemSel=null}saveUi();$('#itemQ').value='';renderItem();$('#itemQ').focus()};
 $('#qMode').onchange=e=>{S.ui.qMode=e.target.value;saveUi();renderItem();$('#itemQ').focus()};
+$('#qPl').onchange=e=>{S.ui.qPl=e.target.value;saveUi();renderItem()};
 $('#itemBody').addEventListener('click',e=>{const a=e.target.closest('[data-gopack],[data-goitem]');if(!a)return;e.preventDefault();
   if(a.dataset.gopack!==undefined){S.ui.qMode='pack';S.ui.packQ=a.dataset.gopack;S.ui.packSel=a.dataset.gopack}else{S.ui.qMode='item';S.ui.itemQ=a.dataset.goitem;S.ui.itemSel=a.dataset.goitem}
   saveUi();renderItem();window.scrollTo({top:0,behavior:'smooth'})});
@@ -1718,7 +1744,7 @@ function qItemFind(){const q=normCode(S.ui.itemQ||''),ms=[];if(q)for(const e of 
   const rk=e=>e.n===q?0:e.n.startsWith(q)?1:2;ms.sort((a,b)=>rk(a)-rk(b)||natCmp(a.item,b.item));
   let sel=ms.find(e=>e.item===S.ui.itemSel);if(!sel)sel=ms.length===1?ms[0]:(ms.find(e=>e.n===q)||null);return{q,ms,sel}}
 function qPackFind(){const raw=(S.ui.packQ||'').trim(),q=normCode(raw),ql=raw.toLowerCase(),ms=[];
-  if(raw)for(const e of packIdx().values())if((q&&e.n.includes(q))||(e.desc&&e.desc.toLowerCase().includes(ql)))ms.push(e);
+  const fp=qPlVal()!=='*';if(raw)for(const e of packIdx().values())if(((q&&e.n.includes(q))||(e.desc&&e.desc.toLowerCase().includes(ql)))&&(!fp||e.rows.some(qPlOk)))ms.push(e);
   const rk=e=>e.n===q?0:e.n.startsWith(q)?1:2;ms.sort((a,b)=>rk(a)-rk(b)||natCmp(a.code,b.code));
   let sel=ms.find(e=>e.code===S.ui.packSel);if(!sel)sel=ms.length===1?ms[0]:(ms.find(e=>e.n===q)||null);return{raw,q,ms,sel}}
 const qPerSub=()=>`Período ${periodTxt()} · Atrasos: ${sepOn()?'em coluna separada':'somados à demanda'}`;
@@ -1750,18 +1776,17 @@ function qModelPack(){
   if(!raw){toast('Digite o código (ou descrição) da embalagem antes de exportar.');return null}
   if(!ms.length){toast('Nenhuma embalagem encontrada para exportar.');return null}
   if(!sel)return{title:'Consulta por embalagem',sub:[`Busca: "${raw}" · ${fmt(ms.length)} embalagens encontradas (selecione uma na tela para exportar os itens)`],file:'Consulta_Embalagens_'+qSlug(raw),
-    sections:[{title:'Embalagens encontradas',head:['Embalagem','Descrição','Itens'],rows:ms.map(e=>[e.code,e.desc||'',new Set(e.rows.map(r=>r[1])).size])}]};
-  const per=periodo(),sep=sepOn(),hasPl=!!S.padrao?.hasPlanta,ix=itemIndex();
-  const seen=new Set(),rows=[];for(const r of sel.rows){const k=r[1]+'|'+r[0]+'|'+r[5];if(seen.has(k))continue;seen.add(k);rows.push(r)}
-  const order={COMODATO:0,COMPRADA:1};rows.sort((a,b)=>(order[a[5]]??2)-(order[b[5]]??2)||natCmp(a[1],b[1]));
+    sections:[{title:'Embalagens encontradas',head:['Embalagem','Descrição','Itens'],rows:ms.map(e=>[e.code,e.desc||'',new Set(e.rows.filter(qPlOk).map(r=>r[1])).size])}]};
+  const per=periodo(),sep=sepOn(),hasPl=!!S.padrao?.hasPlanta,ix=itemIndex(),pn=qPlName();
+  const rows=qPackRows(sel);
   let tA=0,tN=0,comDem=0;
   const body=rows.map(r=>{const {od,dem,desc,byD}=itemDemand(r[1],per),{a,n}=pk(od,dem,r[3],byD),d=(ix.get(r[1])||{}).desc||desc||'';tA+=a;tN+=n;if(od+dem>0)comDem++;
     return[r[1],d,r[5]||'SEM PE',r[4]||'',...(hasPl?[r[6]||'']:[]),r[3],od,dem,...(sep?[a,n,a+n]:[a+n])]});
   const head=['Item','Descrição','Status','Cliente (Padrão)',...(hasPl?['Planta']:[]),'Qtd por emb.','Atrasos (item)','Demanda (item)',...(sep?['Atrasos (emb.)','Demanda (emb.)','Total necessário']:['Necessário (emb.)'])];
   const nl=sep?3:1,foot=head.map((h,j)=>j===0?'Total':j>=head.length-nl?body.reduce((s,r)=>s+r[j],0):'');
-  const secs=[qKv('Resumo',[['Itens que usam',rows.length,'no Embalagem Padrão'],['Itens com demanda',comDem,`${brDate(per.from)||'...'} a ${brDate(per.to)||'...'}`],['Embalagens necessárias',tA+tN,'soma por item (atrasos + período)']])];
+  const secs=[qKv('Resumo',[['Itens que usam',rows.length,'no Embalagem Padrão'+(pn?' · '+pn:'')],['Itens com demanda',comDem,`${brDate(per.from)||'...'} a ${brDate(per.to)||'...'}`],['Embalagens necessárias',tA+tN,'soma por item (atrasos + período)']])];
   secs.push(rows.length?{title:'Itens que usam esta embalagem',head,rows:body,foot,red:['Atrasos (emb.)']}:{title:'Itens que usam esta embalagem',head:['Situação'],rows:[['Esta embalagem não está vinculada a nenhum item no Embalagem Padrão.']]});
-  return{title:'Consulta por embalagem · '+sel.code,sub:[(sel.desc||'sem descrição')+(sel.cli?' · Cadastrada em: '+[...sel.cli].join(', '):' · não cadastrada'),qPerSub()],file:'Consulta_Embalagem_'+qSlug(sel.code),sections:secs}}
+  return{title:'Consulta por embalagem · '+sel.code,sub:[(sel.desc||'sem descrição')+(sel.cli?' · Cadastrada em: '+[...sel.cli].join(', '):' · não cadastrada')+(pn?' · Estabelecimento: '+pn:''),qPerSub()],file:'Consulta_Embalagem_'+qSlug(sel.code),sections:secs}}
 function qModelDem(){
   if(!S.padrao||!S.gestao){toast('Importe os relatórios Embalagem Padrão e Gestão na aba Dados antes de exportar.');return null}
   if(!S.clientes.length){toast('Cadastre ao menos um cliente.');return null}

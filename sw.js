@@ -1,5 +1,5 @@
 // Service Worker do Espelho SMA — permite instalar o app e abrir offline.
-const VERSION = 'v10';
+const VERSION = 'v11';
 const SHELL_CACHE = 'espelho-shell-' + VERSION;
 const RUNTIME_CACHE = 'espelho-runtime-' + VERSION;
 const SHELL = [
@@ -7,6 +7,7 @@ const SHELL = [
   './index.html',
   './manifest.json',
   './firebase-db.js',
+  './firebase-rec.js',
   './Menu.html',
   './zxing.min.js',
   './Espelho_SMC.html',

@@ -1400,6 +1400,90 @@ table{min-width:0}.vg table,.xw table,#vlist .ac .tw table{min-width:0}
 <nav id="mnav" aria-label="Navegação"><button data-mt="mapa"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z"/></svg>Espelho</button><button data-mt="ind"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 20V10M12 20V4M19 20v-7"/></svg>Indic.</button><button class="fab" id="mscan" aria-label="Consultar com a câmera"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M4 8V5a1 1 0 0 1 1-1h3M16 4h3a1 1 0 0 1 1 1v3M20 16v3a1 1 0 0 1-1 1h-3M8 20H5a1 1 0 0 1-1-1v-3M7 12h10"/></svg></button><button data-mt="cob"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M12 3a9 9 0 100 18 9 9 0 000-18zM12 7v5l3 2"/></svg>Cobert.</button><button id="mmore"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="3" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M5 12h.01M12 12h.01M19 12h.01"/></svg>Mais</button></nav><div id="tip"></div><div id="toast" role="status"></div><div id="gs" hidden role="dialog" aria-modal="true" aria-label="Busca global"><div class="gsb"><input type="search" id="gsi" placeholder="Etiqueta WMS, Master, item, descrição ou posição" autocomplete="off" aria-label="Busca global"><div id="gsr"></div></div></div>
 <div id="qs" hidden><div class="qh"><b>Consultar</b><span class="qhr"><button class="bt" id="qhb" type="button" aria-label="Histórico de leituras">Histórico <em id="qhn">0</em></button><button class="bt" id="qx">✕ Fechar</button></span></div><div class="qin"><input type="search" id="qi" placeholder="Etiqueta WMS, etiqueta Master ou ID da posição" autocomplete="off" enterkeyhint="search"><button class="bt" id="qgo">Buscar</button><button class="bt" id="qcam">📷 Câmera</button></div><div class="qb"><label class="bt" for="qf">🖼 Ler de foto</label><input type="file" id="qf" accept="image/*" capture="environment" hidden><button class="bt" id="qst" type="button">■ Parar câmera</button></div><div id="qv" hidden><video id="qvid" playsinline muted></video></div><p class="mu" id="qm"></p><div id="qr"></div><div class="qnr" id="qnr" hidden><button class="bt pri" type="button" data-qnext>⟳ Nova leitura</button></div></div>
 <div id="qhist" hidden role="dialog" aria-modal="true" aria-label="Histórico de leituras"><div class="qhi"><div class="qh2-top"><button class="bt" id="qhback" type="button">← Voltar</button><div style="flex:1"><b>Histórico de leituras</b><small id="qhsub"></small></div><span class="xp" data-kind="qh"></span></div><div class="qh2-sum" id="qhsum"></div><div class="qh2-chips" id="qhf"></div><div class="qh2-list" id="qhl"></div><div class="qh2-act"><button class="btn qh2-del" id="qhdel" type="button">Apagar histórico</button></div></div></div>
+<script id="gns-share">
+/* GNS-SHARE v1 · o mesmo relatório atualiza vários BIs de uma vez.
+   O arquivo escolhido vai para uma "caixa de entrada" no navegador (IndexedDB "gns-share", mesmo site).
+   Cada BI importa o que chegou para ele quando é aberto, ou na hora, se já estiver aberto em outra aba.
+   Bloco idêntico nos quatro HTML: alterar aqui e copiar para os outros. */
+(function(){
+if(window.GNS)return;
+const BIS={rec:{n:'BI REC',f:'BI_Rec.html'},emb:{n:'BI Embalagens',f:'BI_Embalagens.html'},sma:{n:'Espelho SMA',f:'index.html'},smc:{n:'Espelho SMC',f:'Espelho_SMC.html'}};
+/* tipo de relatório → chave de importação em cada BI que o usa */
+const TYPES={
+ ce0302:{n:'CE0302',d:'movimentações de estoque',at:{rec:'e302',emb:'ce'}},
+ gestao:{n:'GESTÃO (EDI/demanda)',d:'demanda',at:{emb:'gestao',sma:'g',smc:'gest'}},
+ peso:{n:'PESO',d:'peso por item',at:{rec:'peso',sma:'p',smc:'peso'}},
+ ce0404:{n:'CE0404',d:'valorização',at:{rec:'e404',sma:'v',smc:'ce'}},
+ todos:{n:'TODOS_ITENS',d:'cadastro item × cliente',at:{sma:'c',smc:'todos'}},
+ emb:{n:'EMBALAGEM PADRÃO',d:'embalagem padrão por item',at:{emb:'padrao',sma:'m'}}};
+const typeOf=(bi,k)=>Object.keys(TYPES).find(t=>TYPES[t].at[bi]===k)||null;
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+/* ---- caixa de entrada ---- */
+let dbp=null;
+const db=()=>dbp||(dbp=new Promise((res,rej)=>{try{const q=indexedDB.open('gns-share',1);q.onupgradeneeded=()=>q.result.createObjectStore('inbox');q.onsuccess=()=>{const d=q.result;d.onversionchange=()=>{d.close();dbp=null};res(d)};q.onerror=()=>{dbp=null;rej(q.error)}}catch(e){dbp=null;rej(e)}}));
+const run=(mode,fn)=>db().then(d=>new Promise((res,rej)=>{const t=d.transaction('inbox',mode),s=t.objectStore('inbox');let out;const r=fn(s);if(r)r.onsuccess=()=>{out=r.result};t.oncomplete=()=>res(out);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)}));
+const put=(k,v)=>run('readwrite',s=>s.put(v,k));
+const del=k=>run('readwrite',s=>s.delete(k));
+const mine=bi=>db().then(d=>new Promise(res=>{const out=[];const r=d.transaction('inbox').objectStore('inbox').openCursor();r.onsuccess=()=>{const c=r.result;if(!c)return res(out);if(String(c.key).startsWith(bi+':'))out.push([c.key,c.value]);c.continue()};r.onerror=()=>res(out)})).catch(()=>[]);
+const bc='BroadcastChannel' in window?new BroadcastChannel('gns-share'):null;
+/* ---- visual próprio (usa as variáveis de cor de cada BI, com reserva) ---- */
+const CSS=`.gns-m{position:fixed;inset:0;z-index:9000;display:grid;place-items:center;padding:16px;background:rgba(8,12,18,.55);backdrop-filter:blur(4px);-webkit-backdrop-filter:blur(4px);font:400 14px/1.5 var(--bd,'IBM Plex Sans',system-ui,sans-serif);animation:gnsf .18s ease}
+.gns-b{width:min(480px,100%);max-height:92vh;overflow:auto;background:var(--s1,#10161d);color:var(--ink,#e7ecf1);border:1px solid var(--ln2,#2f3e4f);border-radius:14px;box-shadow:0 24px 60px rgba(0,0,0,.45);padding:20px 20px 16px}
+.gns-b h2{margin:0 0 2px;font:600 18px/1.25 var(--hd,'IBM Plex Sans Condensed','Arial Narrow',sans-serif)}
+.gns-b .gns-s{margin:0 0 14px;color:var(--mu,#8b99a8);font-size:12.5px;word-break:break-word}
+.gns-l{display:flex;flex-direction:column;gap:6px}
+.gns-l label{display:flex;align-items:center;gap:10px;padding:9px 12px;border:1px solid var(--ln2,#2f3e4f);border-radius:10px;background:var(--s2,#161e27);cursor:pointer;transition:border-color .15s}
+.gns-l label:hover{border-color:var(--ac,#8fc4ff)}.gns-l input{width:16px;height:16px;margin:0;accent-color:var(--g,#2fbf71);flex:none}
+.gns-l b{font-weight:600}.gns-l small{margin-left:auto;color:var(--mu,#8b99a8);font-size:11.5px;white-space:nowrap}
+.gns-n{margin:12px 0 0;color:var(--mu,#8b99a8);font-size:12px;line-height:1.45}
+.gns-a{display:flex;gap:8px;align-items:center;margin-top:16px;flex-wrap:wrap}.gns-a span{flex:1}
+.gns-a button{height:34px;padding:0 14px;border-radius:10px;border:1px solid var(--ln2,#2f3e4f);background:var(--s2,#161e27);color:var(--ink,#e7ecf1);font:inherit;font-weight:500;cursor:pointer}
+.gns-a button:hover{border-color:var(--ac,#8fc4ff)}.gns-a .gns-p{background:var(--ac,#8fc4ff);border-color:transparent;color:var(--s1,#0b1015);font-weight:600}
+.gns-a .gns-p:disabled{opacity:.45;cursor:default}
+.gns-t{position:fixed;left:50%;bottom:calc(72px + env(safe-area-inset-bottom,0px));transform:translateX(-50%);z-index:9001;max-width:min(560px,calc(100% - 24px));padding:10px 16px;border-radius:12px;background:var(--s2,#161e27);color:var(--ink,#e7ecf1);border:1px solid var(--ln2,#2f3e4f);border-left:3px solid var(--g,#2fbf71);box-shadow:0 12px 32px rgba(0,0,0,.35);font:600 13px/1.45 var(--bd,'IBM Plex Sans',system-ui,sans-serif);animation:gnsf .2s ease}
+@keyframes gnsf{from{opacity:0}}`;
+let cssOn=false;const css=()=>{if(cssOn)return;cssOn=true;const s=document.createElement('style');s.textContent=CSS;document.head.appendChild(s)};
+let tT;function note(m,ms){css();let t=document.querySelector('.gns-t');if(!t){t=document.createElement('div');t.className='gns-t';t.setAttribute('role','status');document.body.appendChild(t)}t.innerHTML=m;clearTimeout(tT);tT=setTimeout(()=>t.remove(),ms||5200)}
+/* ---- diálogo: quais BIs atualizar com este arquivo ---- */
+function ask(t,file){css();return new Promise(res=>{const T=TYPES[t],bis=[ME,...Object.keys(T.at).filter(b=>b!==ME)];
+ const m=document.createElement('div');m.className='gns-m';m.setAttribute('role','dialog');m.setAttribute('aria-modal','true');m.setAttribute('aria-label','Atualizar outros BIs');
+ m.innerHTML=`<div class="gns-b"><h2>Atualizar ${esc(T.n)} em quais BIs?</h2><p class="gns-s">${esc(file.name)} · ${esc(T.d)}</p>
+  <div class="gns-l">${bis.map(b=>`<label><input type="checkbox" value="${b}" ${b===ME?'checked':''}><b>${esc(BIS[b].n)}</b><small>${b===ME?'este BI':'usa '+esc(T.n)}</small></label>`).join('')}</div>
+  <p class="gns-n">Os outros BIs recebem o arquivo na próxima vez que forem abertos neste navegador, ou na hora, se já estiverem abertos em outra aba. Cada um aplica as próprias regras de leitura.</p>
+  <div class="gns-a"><button type="button" data-a="all">Selecionar todos</button><span></span><button type="button" data-a="no">Cancelar</button><button type="button" class="gns-p" data-a="ok">Importar</button></div></div>`;
+ const done=v=>{m.remove();document.removeEventListener('keydown',kd,true);res(v)};
+ const kd=e=>{if(e.key==='Escape'){e.stopPropagation();done(null)}};document.addEventListener('keydown',kd,true);
+ const sel=()=>[...m.querySelectorAll('input:checked')].map(i=>i.value);const sync=()=>{const n=sel().length,ok=m.querySelector('[data-a=ok]');ok.disabled=!n;ok.textContent=n>1?'Importar em '+n+' BIs':'Importar'};
+ m.addEventListener('change',sync);
+ m.addEventListener('click',e=>{if(e.target===m)return done(null);const a=e.target.closest('[data-a]');if(!a)return;const k=a.dataset.a;
+  if(k==='all'){m.querySelectorAll('input').forEach(i=>i.checked=true);sync()}else if(k==='no')done(null);else if(sel().length)done(sel())});
+ document.body.appendChild(m);sync();setTimeout(()=>m.querySelector('[data-a=ok]').focus(),20)})}
+/* ---- envio ---- */
+async function upload(k,file,local){if(!file)return;const t=ME&&typeOf(ME,k);if(!t)return local(file);
+ const sel=await ask(t,file);if(!sel)return;const o=sel.filter(b=>b!==ME);
+ if(o.length){try{const buf=await file.arrayBuffer(),at=Date.now();for(const b of o)await put(b+':'+TYPES[t].at[b],{t,k:TYPES[t].at[b],name:file.name,type:file.type||'',buf,at,from:ME});
+   bc&&bc.postMessage({to:o});note(`${esc(TYPES[t].n)} enviado para ${o.map(b=>esc(BIS[b].n)).join(', ')}. Será importado ao abrir ${o.length>1?'cada BI':'o BI'}.`)}
+  catch(e){console.error('GNS (enviar):',e);alert('Não foi possível enviar o arquivo para os outros BIs: '+(e&&e.message||e))}}
+ if(sel.includes(ME))return local(file)}
+/* ---- recebimento ---- */
+let ME=(()=>{const f=decodeURIComponent(location.pathname.split('/').pop()||'index.html').toLowerCase();return Object.keys(BIS).find(b=>BIS[b].f.toLowerCase()===f)||null})(),IMP=null,IDLE=()=>true,on=false,draining=false,again=false;
+async function drain(){if(!on)return;if(draining){again=true;return}draining=true;
+ try{do{again=false;const list=(await mine(ME)).sort((a,b)=>a[1].at-b[1].at);if(!list.length)break;
+   const t0=Date.now();while(!IDLE()&&Date.now()-t0<12000)await sleep(400);
+   const ok=[],bad=[];
+   for(const[key,v]of list){try{const f=new File([v.buf],v.name,{type:v.type||'',lastModified:v.at});await del(key);await IMP(v.k,f);ok.push(v)}catch(e){console.error('GNS (importar):',e);bad.push(v)}}
+   if(ok.length)setTimeout(()=>note('Atualizado pelo '+esc((BIS[ok[0].from]||{n:'outro BI'}).n)+': '+ok.map(v=>`<b>${esc((TYPES[v.t]||{n:v.k}).n)}</b> (${esc(v.name)})`).join(', '),7000),900);
+   if(bad.length)setTimeout(()=>note('Falha ao importar '+bad.map(v=>esc(v.name)).join(', ')+' recebido de outro BI. Importe manualmente.',9000),1200);
+  }while(again)}
+ catch(e){console.error('GNS:',e)}finally{draining=false}}
+function init(bi,o){if(on||!BIS[bi])return;ME=bi;IMP=o.imp;IDLE=o.idle||IDLE;on=true;
+ if(bc)bc.onmessage=e=>{const d=e.data||{};if(Array.isArray(d.to)&&d.to.includes(ME))drain()};
+ document.addEventListener('visibilitychange',()=>{if(!document.hidden)drain()});drain()}
+window.GNS={BIS,TYPES,typeOf,upload,init,drain,pending:()=>ME?mine(ME):Promise.resolve([]),
+ users:k=>{const t=ME&&typeOf(ME,k);return t?Object.keys(TYPES[t].at).map(b=>BIS[b].n):[]}};
+})();
+</script><!-- /gns-share -->
 <script src="https://cdnjs.cloudflare.com/ajax/libs/Chart.js/4.4.1/chart.umd.min.js"></script>
 <script src="https://cdnjs.cloudflare.com/ajax/libs/chartjs-plugin-datalabels/2.2.0/chartjs-plugin-datalabels.min.js"></script>
 <script>
@@ -1443,7 +1527,8 @@ $('#fclr').onclick=()=>{if(confirm('Remover todos os arquivos importados deste n
 $('#srcb').onclick=e=>{e.stopPropagation();const o=$('#fp').hidden;$('#fp').hidden=!o;$('#srcb').setAttribute('aria-expanded',o)};
 document.addEventListener('click',e=>{if(!e.target.closest('#fp,#srcb'))$('#fp').hidden=true});
 document.addEventListener('keydown',e=>{if(e.key=='Escape')$('#fp').hidden=true});
-$('#fl').onchange=async e=>{const k=e.target.dataset.k,f=e.target.files[0];if(!f)return;msg('Lendo '+SP[k].n+'… (arquivos grandes levam alguns segundos)');await new Promise(r=>setTimeout(r,40));try{const rw=await rd(f);D[k]=SP[k].f(rw);if(!D[k].length)throw new Error('nenhuma linha válida: confira se é o relatório certo e a ordem das colunas');DROP[k]=Math.max(0,rw.length-1-D[k].length);FNM[k]=f.name;put(k,D[k]);IMP[k]=Date.now();put('imp',IMP);if(k=='eswm')window.HREC=1;touch();if(DROP[k]>0)toast(SP[k].n+': '+DROP[k]+' linha(s) ignorada(s) por falta de item, data ou quantidade válida')}catch(x){msg('Erro em '+SP[k].n+': '+x.message);return}chips();go()};
+$('#fl').onchange=e=>{const k=e.target.dataset.k,f=e.target.files[0];if(!f)return;e.target.value='';window.GNS?GNS.upload(k,f,x=>impSmc(k,x)):impSmc(k,f)};
+async function impSmc(k,f){if(!f)return;msg('Lendo '+SP[k].n+'… (arquivos grandes levam alguns segundos)');await new Promise(r=>setTimeout(r,40));try{const rw=await rd(f);D[k]=SP[k].f(rw);if(!D[k].length)throw new Error('nenhuma linha válida: confira se é o relatório certo e a ordem das colunas');DROP[k]=Math.max(0,rw.length-1-D[k].length);FNM[k]=f.name;put(k,D[k]);IMP[k]=Date.now();put('imp',IMP);if(k=='eswm')window.HREC=1;touch();if(DROP[k]>0)toast(SP[k].n+': '+DROP[k]+' linha(s) ignorada(s) por falta de item, data ou quantidade válida')}catch(x){msg('Erro em '+SP[k].n+': '+x.message);return}chips();go()}
 /* ---- estado ---- */
 const USO={E:'Exclusivo (1 item pai)',M:'Compartilhado (vários itens pai)'},F={np:new Set(),p1:'',p2:'',cl:null,pa:'',co:'',dep:'',ex:false,after:false},S={m:'i',cs:'t',ct:'0',pm:'pc',cat:null,v:'com',sort:['sobra',-1],item:null,lm:'cob',sel:{},cur:{},cn:[]},PK={q:'',open:false};
 let ACAO=new Map(),G,NEED,CODE,POS,CLI,PES,PRC,UMS,DESC,ANC,DEP=new Map(),DEPOK=false,FA=false,ready=false,PSEL=null,SW=true,RT=new Map(),OVR={},ABV=false,MAPT={g:0,y:0,r:0,b:0,o:0},OCC=0;
@@ -2369,7 +2454,7 @@ function go(){const miss=['eswm','gest','estr','todos'].filter(k=>!D[k]);if(miss
  msg('Calculando…');setTimeout(()=>{try{themeCharts();build();S.cn=(()=>{const s=new Set();CODE.forEach(o=>o.cl.forEach(c=>s.add(c)));return[...s].sort((a,b)=>a.localeCompare(b,'pt'))})();if(F.cl)F.cl=new Set([...F.cl].filter(c=>S.cn.includes(c)));derive();applyFilter();$('#ff').hidden=false;ready=true;renderDiag();histRec();$('#empty').hidden=true;const on=document.querySelector('#nav button[data-t].on').dataset.t;tab(on,window._sc);msg('')}catch(x){console.error(x);msg('Erro ao calcular: '+x.message)}},30)}
 if(window.Chart){Chart.register(ChartDataLabels);Chart.defaults.set('plugins.datalabels',{display:false,color:'#111',font:{family:"'IBM Plex Sans Condensed',system-ui,sans-serif",weight:700,size:15}});Chart.defaults.font.family="'IBM Plex Sans',system-ui,sans-serif";themeCharts()}
 initCards();
-(async()=>{OVR=(await get('ovr'))||{};IMP=(await get('imp'))||{};HIST=(await get('hist'))||[];LT=(await get('lt'))||0;for(const k in SP){const v=await get(k);if(v)D[k]=v}if(!LT&&D.eswm)LT=1;chips();go();window.__cloudGo=true;window.CLOUD&&window.CLOUD.start()})();
+(async()=>{OVR=(await get('ovr'))||{};IMP=(await get('imp'))||{};HIST=(await get('hist'))||[];LT=(await get('lt'))||0;for(const k in SP){const v=await get(k);if(v)D[k]=v}if(!LT&&D.eswm)LT=1;chips();go();window.__cloudGo=true;window.CLOUD&&window.CLOUD.start();window.GNS&&GNS.init('smc',{imp:impSmc,idle:()=>!['off','conn','sync'].includes(CLS.st)})})();
 </script><script>(()=>{const b=document.body,t=document.getElementById('sideTg'),K='smcSide';
 const col=()=>innerWidth>760&&(b.classList.contains('sc')||(innerWidth<=1100&&!b.classList.contains('so')));
 const sync=()=>{const c=col(),l=c?'Expandir menu':'Recolher menu';t.setAttribute('aria-expanded',String(!c));t.setAttribute('aria-label',l);t.title=l;t.querySelector('.nl').textContent=l};
